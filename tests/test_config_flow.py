@@ -15,6 +15,10 @@ class Abort(Exception):
     pass
 
 
+class VersionError(ConnectionError):
+    pass
+
+
 class ConfigFlow:
     def __init_subclass__(cls, domain):
         cls.domain = domain
@@ -57,7 +61,7 @@ def load_flow(probe):
     namespace = {"config_entries": SimpleNamespace(ConfigFlow=ConfigFlow), "DOMAIN": domain, "CONF_URL": "url",
                  "AUTO_DISCOVERY_URL": "http://34e9898c-cc-tools:8080",
                  "vol": SimpleNamespace(Schema=lambda schema: schema, Required=lambda key, **_: key),
-                 "async_probe_url": probe, "CrealityCloudApiError": ConnectionError, "urlparse": urlparse}
+                 "async_probe_url": probe, "CrealityCloudApiError": ConnectionError, "CrealityCloudVersionError": VersionError, "urlparse": urlparse}
     exec(compile(ast.Module(body=nodes, type_ignores=[]), "config_flow.py", "exec",
                  flags=__future__.annotations.compiler_flag), namespace)
     return namespace
@@ -145,4 +149,12 @@ class ConfigFlowTests(unittest.IsolatedAsyncioTestCase):
         self.probe.return_value = {"account": {}}
         result = await self.flow.async_step_user({"url": "http://ha:8088"})
         self.assertEqual(result["errors"], {"base": "account_unavailable"})
+        self.assertEqual(len(self.flow.entries), 1)
+
+    async def test_old_app_shows_update_requirement_without_changing_existing_hub(self):
+        self.probe.side_effect = VersionError()
+        for result in (await self.flow.async_step_user(),
+                       await self.flow.async_step_user({"url": "http://ha:8088"}),
+                       await self.flow.async_step_reconfigure({"url": "http://ha:8088"})):
+            self.assertEqual(result["errors"], {"base": "app_version_unsupported"})
         self.assertEqual(len(self.flow.entries), 1)

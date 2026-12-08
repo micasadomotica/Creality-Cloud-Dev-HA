@@ -7,12 +7,12 @@ Integración independiente para conectar **CC Tools Dev** con Home Assistant. Pu
 | Creality Cloud de TitoTB | `creality_cloud` | CC Tools original, puerto 8080 |
 | Creality Cloud Dev | `creality_cloud_dev` | CC Tools Dev, puerto 8088 |
 
-**Versión 1.0.8**. Corrige la activación de **Reinicio automático** cuando una app antigua conserva la misma IP interna que CC Tools Dev después de migrar. Mantiene la detección automática, el dispositivo **Creality Cloud Models**, los dispositivos y las entidades existentes.
+**Versión 1.0.9**. Añade nueve sensores de progreso diario por cuenta y requiere CC Tools Dev 1.0.83 o posterior.
 
 ## Requisitos
 
 - Home Assistant **2026.8 o posterior**.
-- [**CC Tools Dev HA**](https://github.com/micasadomotica/CC-Tools-Dev-HA), iniciado y con el perfil de Creality actualizado.
+- [**CC Tools Dev HA**](https://github.com/micasadomotica/CC-Tools-Dev-HA) **1.0.83 o posterior**, iniciado y con el perfil de Creality actualizado.
 - Acceso de Home Assistant a la URL de CC Tools Dev.
 - Supervisor y una URL HTTP local directa para el reinicio automático. La consulta de datos admite HTTP/HTTPS; los destinos remotos, con proxy o ambiguos no permiten decidir qué aplicación reiniciar.
 
@@ -81,7 +81,7 @@ El estado muestra el contador y el objetivo, por ejemplo `1/1` para comentarios 
 
 En los atributos también aparecen la programación (`enabled`), la disponibilidad en Creality Cloud (`available_in_cloud`), la hora de la última ejecución (`last_run_at`), su resultado (`last_status`) y el mensaje de CC Tools (`last_message`). Si una tarea desaparece del catálogo, el sensor sigue visible y muestra la ausencia. `availability_checked_at` y `missing_days` indican cuándo se comprobó y cuántos días lleva ausente.
 
-Con CC Tools Dev 1.0.82 puedes consultar el progreso. La disponibilidad en el catálogo queda desconocida porque esa versión todavía no la comunica. En **Subir diseños**, `last_upload_at` indica la hora del último envío correcto. La nueva API también proporciona `last_run_at` cuando un intento posterior falla.
+Actualiza primero CC Tools Dev a la versión 1.0.83 o posterior y después la integración. En **Subir diseños**, `last_upload_at` indica la hora del último envío correcto y `last_run_at` la de la última ejecución, incluso cuando falla.
 
 ## Creality Cloud Models
 

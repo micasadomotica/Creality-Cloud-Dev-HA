@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.0.9
 
 - Add daily progress sensors for the eight account tasks and model uploads. They show the count and limit, scheduling preference, cloud availability and latest execution.
-- The development build reads CC Tools Dev 1.0.82. Set the CC Tools Dev minimum to 1.0.83 when publishing this integration.
+- Require CC Tools Dev 1.0.83 or later when setting up, reconfiguring or reconnecting a hub. Existing hubs keep their identifiers and history.
 
 ## 1.0.8
 

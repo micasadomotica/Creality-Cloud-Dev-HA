@@ -6,6 +6,7 @@
       "reconfigure_successful": "Dev connection updated."
     },
     "error": {
+      "app_version_unsupported": "Update CC Tools Dev to version 1.0.83 or later, then try again.",
       "cannot_connect": "Could not connect to CC Tools Dev.",
       "invalid_url": "Enter a valid HTTP or HTTPS URL.",
       "account_unavailable": "Sign in to CC Tools Dev and refresh its profile before adding the hub."
