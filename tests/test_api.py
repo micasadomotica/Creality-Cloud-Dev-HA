@@ -4,6 +4,7 @@ import ast
 from types import SimpleNamespace
 import unittest
 from urllib.parse import urljoin
+from packaging.version import InvalidVersion, Version
 
 from test_session_and_devices import ROOT, load_objects
 
@@ -28,7 +29,8 @@ class Response:
 class ApiTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         names = {node.name for node in ast.parse((ROOT / "api.py").read_text(encoding="utf-8")).body if isinstance(node, ast.ClassDef)}
-        self.namespace = load_objects("api.py", names, {
+        self.namespace = load_objects("api.py", names | {"MIN_CC_TOOLS_VERSION"}, {
+            "InvalidVersion": InvalidVersion, "Version": Version,
             "urljoin": urljoin, "ClientTimeout": SimpleNamespace, "ClientError": ConnectionError,
         })
         self.calls = []
@@ -39,6 +41,29 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
             return self.response
 
         self.api = self.namespace["CrealityCloudApi"](SimpleNamespace(request=request), "http://ha:8088")
+
+    async def test_minimum_app_version_on_connect_and_after_downgrade(self):
+        state = {"ok": True, "apiVersion": 1, "tasks": {"comments": {"availableInCloud": None}}}
+        paths = []
+        version = "1.0.82"
+        def request(method, url, **kwargs):
+            paths.append(url)
+            return Response(state if url.endswith("/integration/status") else {"ok": True, "appVersion": version})
+        self.api._session = SimpleNamespace(request=request)
+        for version in ("1.0.82", "1.0.83-rc.1", "", "invalid"):
+            with self.assertRaises(self.namespace["CrealityCloudVersionError"]):
+                await self.api.async_status()
+        version = "1.0.83"
+        paths.clear()
+        self.assertEqual(await self.api.async_status(), state)
+        self.assertEqual(await self.api.async_status(), state)
+        self.assertEqual(paths.count("http://ha:8088/api/status"), 1)
+        state["tasks"]["comments"] = {}
+        version = "1.0.82"
+        with self.assertRaises(self.namespace["CrealityCloudVersionError"]):
+            await self.api.async_status()
+        version = "1.0.100"
+        self.assertEqual(await self.api.async_status(), state)
 
     async def test_models_route_and_toggle_preserve_other_schedule_fields(self):
         self.assertEqual((await self.api.async_models())["models"]["uploadsToday"], 1)

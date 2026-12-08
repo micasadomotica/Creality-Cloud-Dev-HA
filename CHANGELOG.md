@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.9
+
+- Add daily progress sensors for the eight account tasks and model uploads. They show the count and limit, scheduling preference, cloud availability and latest execution.
+- Require CC Tools Dev 1.0.83 or later when setting up, reconfiguring or reconnecting a hub. Existing hubs keep their identifiers and history.
+
 ## 1.0.8
 
 - Fixes automatic restart target detection when a stopped or errored local CC Tools app retains the same internal IP as the repository app after migration.

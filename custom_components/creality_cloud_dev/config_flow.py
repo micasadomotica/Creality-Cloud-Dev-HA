@@ -11,7 +11,7 @@ from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .api import CrealityCloudApi, CrealityCloudApiError
+from .api import CrealityCloudApi, CrealityCloudApiError, CrealityCloudVersionError
 from .const import AUTO_DISCOVERY_URL, CONF_URL, DOMAIN
 
 
@@ -39,6 +39,8 @@ class CrealityCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return await self._async_validate_url(str(user_input[CONF_URL]))
         try:
             state = await async_probe_url(self.hass, AUTO_DISCOVERY_URL)
+        except CrealityCloudVersionError:
+            return self._show_url_form(errors={"base": "app_version_unsupported"})
         except CrealityCloudApiError:
             state = {}
         account_id = str(state.get("account", {}).get("userId") or "").strip()
@@ -84,6 +86,8 @@ class CrealityCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             )
         try:
             state = await async_probe_url(self.hass, url)
+        except CrealityCloudVersionError:
+            return self._show_url_form(step_id=step_id, value=url, errors={"base": "app_version_unsupported"})
         except CrealityCloudApiError:
             return self._show_url_form(
                 step_id=step_id,

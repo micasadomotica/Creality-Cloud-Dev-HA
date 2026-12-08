@@ -6,6 +6,7 @@
       "reconfigure_successful": "Conexión Dev actualizada."
     },
     "error": {
+      "app_version_unsupported": "Actualiza CC Tools Dev a la versión 1.0.83 o posterior y vuelve a intentarlo.",
       "cannot_connect": "No se pudo conectar con CC Tools Dev.",
       "invalid_url": "Introduce una URL HTTP o HTTPS válida.",
       "account_unavailable": "Inicia sesión en CC Tools Dev y actualiza el perfil antes de añadir el hub."
@@ -35,6 +36,33 @@
   },
   "entity": {
     "sensor": {
+      "progress_checkin": {
+        "name": "Progreso de check-in diario"
+      },
+      "progress_print": {
+        "name": "Progreso de impresiones"
+      },
+      "progress_downloads": {
+        "name": "Progreso de descargas de diseños"
+      },
+      "progress_comments": {
+        "name": "Progreso de comentarios"
+      },
+      "progress_boosts": {
+        "name": "Progreso de impulsos"
+      },
+      "progress_likes": {
+        "name": "Progreso de Me gusta"
+      },
+      "progress_makenow": {
+        "name": "Progreso de proyectos MakeNow"
+      },
+      "progress_collections": {
+        "name": "Progreso de colecciones"
+      },
+      "models_progress": {
+        "name": "Progreso de subidas de diseños"
+      },
       "session": {
         "name": "Sesión",
         "state": {

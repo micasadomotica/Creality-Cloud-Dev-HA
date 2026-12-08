@@ -6,6 +6,7 @@
       "reconfigure_successful": "Dev connection updated."
     },
     "error": {
+      "app_version_unsupported": "Update CC Tools Dev to version 1.0.83 or later, then try again.",
       "cannot_connect": "Could not connect to CC Tools Dev.",
       "invalid_url": "Enter a valid HTTP or HTTPS URL.",
       "account_unavailable": "Sign in to CC Tools Dev and refresh its profile before adding the hub."
@@ -35,6 +36,33 @@
   },
   "entity": {
     "sensor": {
+      "progress_checkin": {
+        "name": "Daily check-in progress"
+      },
+      "progress_print": {
+        "name": "Print progress"
+      },
+      "progress_downloads": {
+        "name": "Design download progress"
+      },
+      "progress_comments": {
+        "name": "Comment progress"
+      },
+      "progress_boosts": {
+        "name": "Model boost progress"
+      },
+      "progress_likes": {
+        "name": "Like progress"
+      },
+      "progress_makenow": {
+        "name": "MakeNow project progress"
+      },
+      "progress_collections": {
+        "name": "Collection progress"
+      },
+      "models_progress": {
+        "name": "Model upload progress"
+      },
       "session": {
         "name": "Session",
         "state": {

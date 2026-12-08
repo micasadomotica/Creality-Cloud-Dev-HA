@@ -6,6 +6,9 @@ from typing import Any
 from urllib.parse import urljoin
 
 from aiohttp import ClientError, ClientSession, ClientTimeout
+from packaging.version import InvalidVersion, Version
+
+MIN_CC_TOOLS_VERSION = "1.0.83"
 
 
 class CrealityCloudApiError(Exception):
@@ -14,6 +17,10 @@ class CrealityCloudApiError(Exception):
 
 class CrealityCloudConnectionError(CrealityCloudApiError):
     """Raised when CC Tools cannot be reached."""
+
+
+class CrealityCloudVersionError(CrealityCloudApiError):
+    """The app must be updated before using this integration."""
 
 
 class CrealityCloudResponseError(CrealityCloudApiError):
@@ -36,10 +43,27 @@ class CrealityCloudApi:
         self._session = session
         self.base_url = base_url.rstrip("/")
         self._request_timeout = request_timeout
+        self._version_checked = False
 
     async def async_status(self) -> dict[str, Any]:
         """Return the current CC Tools state."""
-        return await self._request("GET", "/api/integration/status")
+        try:
+            state = await self._request("GET", "/api/integration/status")
+            # 1.0.83 exposes appVersion on the general status endpoint. A
+            # missing catalog field after setup can indicate a live downgrade.
+            if not self._version_checked or "availableInCloud" not in state.get("tasks", {}).get("comments", {}):
+                status = await self._request("GET", "/api/status")
+                try:
+                    supported = Version(str(status.get("appVersion", ""))) >= Version(MIN_CC_TOOLS_VERSION)
+                except InvalidVersion:
+                    supported = False
+                if not supported:
+                    raise CrealityCloudVersionError(f"CC Tools Dev {MIN_CC_TOOLS_VERSION} or newer is required.")
+                self._version_checked = True
+            return state
+        except CrealityCloudApiError:
+            self._version_checked = False
+            raise
 
     async def async_events(self) -> list[dict[str, Any]]:
         """Return recent events."""
