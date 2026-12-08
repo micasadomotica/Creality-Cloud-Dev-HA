@@ -1,11 +1,12 @@
 """Verify Models entities, schedule controls and API failure isolation."""
 
 from datetime import UTC, datetime
+import json
 from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock
 
-from test_session_and_devices import load_objects
+from test_session_and_devices import ROOT, load_objects
 from test_restart_coordinator import coordinator
 
 
@@ -27,7 +28,8 @@ class ModelsTests(unittest.IsolatedAsyncioTestCase):
             "CoordinatorEntity": CoordinatorEntity, "CrealityCloudCoordinator": object,
             "DeviceInfo": dict, "DOMAIN": "creality_cloud_dev",
         })
-        self.sensors = load_objects("sensor.py", {"CrealityCloudModelsSensor", "parse_datetime", "MODELS_SENSOR_KEYS"}, {
+        self.sensors = load_objects("sensor.py", {"CrealityCloudModelsSensor", "CrealityCloudTaskProgressSensor",
+            "parse_datetime", "progress_value", "progress_attributes", "MODELS_SENSOR_KEYS", "TASK_PROGRESS_KEYS"}, {
             **self.namespace, "SensorEntity": type("SensorEntity", (), {}),
             "SensorDeviceClass": SimpleNamespace(TIMESTAMP="timestamp"), "datetime": datetime,
         })
@@ -50,18 +52,85 @@ class ModelsTests(unittest.IsolatedAsyncioTestCase):
     def sensor(self, key):
         return self.sensors["CrealityCloudModelsSensor"](self.entry, key)
 
-    def test_six_values_and_separate_device_linked_to_existing_account(self):
+    def test_model_values_and_separate_device_linked_to_existing_account(self):
         values = {key: self.sensor(key).native_value for key in self.sensors["MODELS_SENSOR_KEYS"]}
         self.assertEqual(values, {
             "default_category": "Impresoras 3D / Otro", "available": 7,
             "last_model_upload": "Diseño último", "last_upload": datetime(2026, 10, 25, 8, tzinfo=UTC),
-            "next_upload": datetime(2026, 10, 26, 8, tzinfo=UTC), "uploads_today": 2,
+            "next_upload": datetime(2026, 10, 26, 8, tzinfo=UTC), "uploads_today": 2, "progress": "2/5",
         })
         entity = self.sensor("available")
         self.assertEqual(entity._attr_unique_id, "existing_models_available")
         self.assertEqual(entity.device_info["identifiers"], {("creality_cloud_dev", "existing:models")})
         self.assertEqual(entity.device_info["via_device_id"], "account-device")
         self.assertEqual(entity.device_info["model"], "Creality Cloud Models")
+
+    def test_task_progress_uses_remote_limit_and_original_execution_time(self):
+        task = {"dailyCount": 0, "dailyLimit": 1, "configuredDailyLimit": 6, "enabled": True,
+                "lastRunAt": "2026-12-08T10:56:38Z", "lastStatus": "failed", "lastMessage": "Publicado"}
+        self.cc.data["tasks"] = {"comments": task}
+        sensor = self.sensors["CrealityCloudTaskProgressSensor"](self.entry, "comments")
+        self.assertEqual(sensor._attr_unique_id, "existing_progress_comments")
+        self.assertTrue(sensor.available)
+        self.assertEqual(sensor.native_value, "0/1")
+        self.assertIsNone(sensor.extra_state_attributes["available_in_cloud"])
+        self.assertIsNone(sensor.extra_state_attributes["missing_days"])
+        task.update(dailyCount=1, lastStatus="success", availableInCloud=True, missingDays=0,
+                    availabilityCheckedAt="2026-12-08T11:02:00Z")
+        self.assertEqual(sensor.native_value, "1/1")
+        self.assertEqual(sensor.extra_state_attributes, {
+            "daily_count": 1, "daily_limit": 1, "enabled": True, "available_in_cloud": True,
+            "availability_checked_at": "2026-12-08T11:02:00Z", "missing_days": 0,
+            "last_run_at": "2026-12-08T10:56:38Z", "last_status": "success", "last_message": "Publicado",
+        })
+        task.update(dailyCount=0, dailyLimit=0, availableInCloud=False, missingDays=2)
+        self.assertTrue(sensor.available)
+        self.assertFalse(sensor.extra_state_attributes["available_in_cloud"])
+        self.assertEqual(sensor.native_value, "0/0")
+        task.pop("dailyLimit")
+        self.assertIsNone(sensor.native_value)
+        self.cc.last_update_success = False
+        self.assertFalse(sensor.available)
+        self.cc.last_update_success = True
+        self.cc.data["tasks"].clear()
+        self.assertFalse(sensor.available)
+
+    async def test_setup_registers_one_translated_progress_sensor_per_module_and_account(self):
+        setup = load_objects("sensor.py", {"async_setup_entry"}, {
+            **self.sensors, "ACCOUNT_SENSORS": (), "callback": lambda fn: fn,
+        })["async_setup_entry"]
+        keys = {"checkin", "print", "downloads", "comments", "boosts", "likes", "makenow", "collections"}
+        self.cc.data["tasks"] = {key: {"dailyCount": 0, "dailyLimit": 1} for key in keys}
+        self.cc.async_add_listener = lambda fn: fn
+        all_ids = set()
+        for account in ("first", "second"):
+            added = []
+            entry = SimpleNamespace(entry_id=account, runtime_data=self.entry.runtime_data, async_on_unload=lambda fn: None)
+            await setup(None, entry, added.extend)
+            progress = [s for s in added if s._attr_icon == "mdi:progress-check"]
+            ids = {s._attr_unique_id for s in progress}
+            self.assertEqual(len(progress), 9)
+            self.assertEqual(ids, {f"{account}_progress_{key}" for key in keys} | {f"{account}_models_progress"})
+            self.assertTrue(all_ids.isdisjoint(ids))
+            all_ids.update(ids)
+            for path in ("strings.json", "translations/en.json", "translations/es.json"):
+                translated = json.loads((ROOT / path).read_text(encoding="utf-8"))["entity"]["sensor"]
+                self.assertTrue(all(translated[s._attr_translation_key]["name"] for s in progress))
+
+    def test_upload_progress_keeps_attempt_and_delivery_timestamps_separate(self):
+        sensor = self.sensor("progress")
+        self.models.update(lastStatus="failed", lastMessage="Error")
+        self.assertEqual(sensor.extra_state_attributes["last_upload_at"], self.models["lastUploadAt"])
+        self.assertIsNone(sensor.extra_state_attributes["last_run_at"])
+        self.assertIsNone(sensor.extra_state_attributes["available_in_cloud"])
+        self.models.update(lastRunAt="2026-10-25T09:00:00Z", availableInCloud=False, enabled=True)
+        self.assertEqual(sensor.extra_state_attributes["last_run_at"], self.models["lastRunAt"])
+        self.assertEqual(sensor.extra_state_attributes["last_status"], "failed")
+        self.assertTrue(sensor.available)
+        self.assertFalse(sensor.extra_state_attributes["available_in_cloud"])
+        self.cc.data["models"] = None
+        self.assertFalse(sensor.available)
+        self.assertIsNone(sensor.native_value)
 
     def test_unknown_timestamps_offline_models_and_zero_are_distinct(self):
         self.models.update(lastUploadAt="bad", nextUploadAt="2026-10-25T08:00:00", uploadsToday=0)

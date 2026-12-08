@@ -73,6 +73,16 @@ Mantiene los controles de tareas bloqueadas, la espera de dos horas entre reinic
 
 Los eventos usan el prefijo `creality_cloud_dev`. La integración consulta la API de CC Tools; no inicia sesión directamente en Creality Cloud.
 
+### Progreso diario por módulo
+
+El dispositivo de la cuenta muestra el progreso de check-in, impresión, descarga de diseños, comentarios, impulsos, Me gusta, MakeNow y colecciones. El sensor de **Subir diseños** está en el dispositivo **Creality Cloud Models** de esa misma cuenta.
+
+El estado muestra el contador y el objetivo, por ejemplo `1/1` para comentarios o `3/10` para descargas. Los atributos `daily_count` y `daily_limit` permiten utilizar los dos números por separado en automatizaciones. En subidas se cuentan los diseños enviados y se usa el límite configurado para la cuenta.
+
+En los atributos también aparecen la programación (`enabled`), la disponibilidad en Creality Cloud (`available_in_cloud`), la hora de la última ejecución (`last_run_at`), su resultado (`last_status`) y el mensaje de CC Tools (`last_message`). Si una tarea desaparece del catálogo, el sensor sigue visible y muestra la ausencia. `availability_checked_at` y `missing_days` indican cuándo se comprobó y cuántos días lleva ausente.
+
+Con CC Tools Dev 1.0.82 puedes consultar el progreso. La disponibilidad en el catálogo queda desconocida porque esa versión todavía no la comunica. En **Subir diseños**, `last_upload_at` indica la hora del último envío correcto. La nueva API también proporciona `last_run_at` cuando un intento posterior falla.
+
 ## Creality Cloud Models
 
 El dispositivo es independiente de las impresoras y pertenece al mismo hub de cuenta.
@@ -85,6 +95,7 @@ El dispositivo es independiente de las impresoras y pertenece al mismo hub de cu
 | Last model upload / Último diseño subido | Nombre del último diseño enviado correctamente; ID y enlace en sus atributos. |
 | Last upload / Última subida | Fecha y hora del último envío confirmado. |
 | Next upload / Próxima subida | Fecha y hora previstas de la próxima ejecución programada. |
+| Progreso de subidas de diseños | Envíos de hoy sobre el límite configurado, disponibilidad en CC y último resultado. |
 | Uploads today / Subidas hoy | Número de diseños enviados correctamente hoy, en la zona horaria de CC Tools. |
 
 Configura y guarda primero la selección inicial, el límite diario y la franja horaria en **Subir diseños** de CC Tools. Después puedes activar y desactivar la programación desde Home Assistant. El interruptor conserva esos ajustes y la limpieza automática; apagarlo no cancela una subida que ya esté en curso. Si falta la configuración o pertenece a otra cuenta, muestra el error sin activarla.

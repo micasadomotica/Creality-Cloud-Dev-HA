@@ -35,6 +35,33 @@
   },
   "entity": {
     "sensor": {
+      "progress_checkin": {
+        "name": "Progreso de check-in diario"
+      },
+      "progress_print": {
+        "name": "Progreso de impresiones"
+      },
+      "progress_downloads": {
+        "name": "Progreso de descargas de diseños"
+      },
+      "progress_comments": {
+        "name": "Progreso de comentarios"
+      },
+      "progress_boosts": {
+        "name": "Progreso de impulsos"
+      },
+      "progress_likes": {
+        "name": "Progreso de Me gusta"
+      },
+      "progress_makenow": {
+        "name": "Progreso de proyectos MakeNow"
+      },
+      "progress_collections": {
+        "name": "Progreso de colecciones"
+      },
+      "models_progress": {
+        "name": "Progreso de subidas de diseños"
+      },
       "session": {
         "name": "Sesión",
         "state": {

@@ -80,7 +80,8 @@ ACCOUNT_SENSORS = (
 )
 
 PRINTER_SENSOR_KEYS = ("status", "daily_count", "last_run", "next_run", "last_gcode")
-MODELS_SENSOR_KEYS = ("default_category", "available", "last_model_upload", "last_upload", "next_upload", "uploads_today")
+TASK_PROGRESS_KEYS = ("checkin", "print", "downloads", "comments", "boosts", "likes", "makenow", "collections")
+MODELS_SENSOR_KEYS = ("default_category", "available", "last_model_upload", "last_upload", "next_upload", "uploads_today", "progress")
 
 
 async def async_setup_entry(
@@ -92,6 +93,7 @@ async def async_setup_entry(
     async_add_entities(
         CrealityCloudSensor(entry, description) for description in ACCOUNT_SENSORS
     )
+    async_add_entities(CrealityCloudTaskProgressSensor(entry, key) for key in TASK_PROGRESS_KEYS)
     async_add_entities(CrealityCloudModelsSensor(entry, key) for key in MODELS_SENSOR_KEYS)
     known_printers: set[str] = set()
 
@@ -139,6 +141,56 @@ class CrealityCloudSensor(CrealityCloudEntity, SensorEntity):
         return None
 
 
+def progress_value(count: int | None, limit: int | None) -> str | None:
+    """Format the two counters supplied by CC Tools, preserving zero."""
+    if count is None or limit is None:
+        return None
+    return f"{count}/{limit}"
+
+
+def progress_attributes(data: dict[str, Any], count_key: str) -> dict[str, Any]:
+    """Keep cloud availability independent of the scheduling preference."""
+    return {
+        "daily_count": data.get(count_key),
+        "daily_limit": data.get("dailyLimit"),
+        "enabled": data.get("enabled"),
+        "available_in_cloud": data.get("availableInCloud"),
+        "availability_checked_at": data.get("availabilityCheckedAt") or None,
+        "missing_days": data.get("missingDays"),
+        "last_run_at": data.get("lastRunAt") or None,
+        "last_status": data.get("lastStatus") or None,
+        "last_message": data.get("lastMessage") or None,
+    }
+
+
+class CrealityCloudTaskProgressSensor(CrealityCloudEntity, SensorEntity):
+    """Daily progress for one module on the account device."""
+
+    _attr_icon = "mdi:progress-check"
+
+    def __init__(self, entry, task_id: str) -> None:
+        super().__init__(entry, f"progress_{task_id}")
+        self.task_id = task_id
+        self._attr_translation_key = f"progress_{task_id}"
+
+    @property
+    def task(self) -> dict[str, Any]:
+        return (self.coordinator.data.get("tasks") or {}).get(self.task_id) or {}
+
+    @property
+    def available(self) -> bool:
+        return super().available and bool(self.task)
+
+    @property
+    def native_value(self) -> str | None:
+        task = self.task
+        return progress_value(task.get("dailyCount"), task.get("dailyLimit"))
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return progress_attributes(self.task, "dailyCount")
+
+
 class CrealityCloudModelsSensor(CrealityCloudModelsEntity, SensorEntity):
     """Model uploads and saved library configuration."""
 
@@ -155,11 +207,14 @@ class CrealityCloudModelsSensor(CrealityCloudModelsEntity, SensorEntity):
             "last_upload": "mdi:history",
             "next_upload": "mdi:clock-outline",
             "uploads_today": "mdi:counter",
+            "progress": "mdi:progress-check",
         }[key]
 
     @property
     def native_value(self):
         """Return successful deliveries, not attempts or reward points."""
+        if self.key == "progress":
+            return progress_value(self.models.get("uploadsToday"), self.models.get("dailyLimit"))
         if self.key == "default_category":
             category = self.models.get("defaultCategory") or {}
             parts = (category.get("category"), category.get("subcategory"))
@@ -177,7 +232,12 @@ class CrealityCloudModelsSensor(CrealityCloudModelsEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self):
-        """Expose model details and inventory freshness."""
+        """Expose model details, progress and inventory freshness."""
+        if self.key == "progress":
+            return {
+                **progress_attributes(self.models, "uploadsToday"),
+                "last_upload_at": self.models.get("lastUploadAt") or None,
+            }
         if self.key == "last_model_upload":
             model = self.models.get("lastModel") or {}
             return {"name": model.get("name"), "model_id": model.get("id"), "url": model.get("url")}
